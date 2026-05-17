@@ -1,0 +1,25 @@
+name: "easytier"
+arch: "${NFPM_ARCH}"
+platform: "linux"
+version: "${NFPM_VERSION}"
+release: "${NFPM_RELEASE}"
+prerelease: "${NFPM_PRERELEASE}"
+section: "utility"
+priority: "optional"
+maintainer: "BinBat Ltd <hey@binbat.com>"
+description: |
+  A simple, decentralized mesh VPN with WireGuard support.
+vendor: "BinBat"
+homepage: "https://github.com/EasyTier/EasyTier"
+license: "LGPL-3.0-only"
+contents:
+  - src: ./src/easytier-core
+    dst: /usr/bin/easytier-core
+  - src: ./src/easytier-cli
+    dst: /usr/bin/easytier-cli
+  - src: ./config.toml
+    dst: /etc/easytier/config.toml
+    type: config
+  - src: ./easytier.service
+    dst: /usr/lib/systemd/system/easytier.service
+
