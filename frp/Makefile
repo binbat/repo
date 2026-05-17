@@ -1,5 +1,5 @@
 ARCH=amd64
-VERSION=0.68.1
+VERSION=0.66.0
 RELEASE=1
 
 default: src build package
