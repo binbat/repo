@@ -1,3 +1,6 @@
+# https://github.com/EasyTier/EasyTier/blob/811f15115593a15e036d1247244054aca8308592/script/install.sh#L241-L275
+# https://aur.archlinux.org/cgit/aur.git/tree/config.toml?h=easytier
+
 name: "easytier"
 arch: "${NFPM_ARCH}"
 platform: "linux"

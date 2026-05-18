@@ -26,10 +26,10 @@ build: src
 	NFPM_ARCH=${ARCH} \
 	NFPM_VERSION=${VERSION} \
 	NFPM_RELEASE=${RELEASE} \
-	envsubst < ./shadowsocks-rust.yaml > src/shadowsocks-rust.yaml
+	envsubst < ./shadowsocks.yaml > src/shadowsocks.yaml
 
 package: src build
-	nfpm pkg --packager deb --config src/shadowsocks-rust.yaml
+	nfpm pkg --packager deb --config src/shadowsocks.yaml
 
 clean:
 	rm -r src
