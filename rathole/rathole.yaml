@@ -1,0 +1,35 @@
+name: "rathole"
+arch: "${NFPM_ARCH}"
+platform: "linux"
+version: "${NFPM_VERSION}"
+release: "${NFPM_RELEASE}"
+prerelease: "${NFPM_PRERELEASE}"
+section: "utility"
+priority: "optional"
+maintainer: "BinBat Ltd <hey@binbat.com>"
+description: |
+  A secure, stable and high-performance reverse proxy for NAT traversal, written in Rust.
+vendor: "BinBat"
+homepage: "https://github.com/rathole-org/rathole"
+license: "Apache-2.0"
+contents:
+  - src: ./src/rathole
+    dst: /usr/bin/rathole
+  - src: ./client.toml
+    dst: /etc/rathole/client.toml
+    type: config
+    file_info:
+      mode: 0600
+  - src: ./server.toml
+    dst: /etc/rathole/server.toml
+    type: config
+    file_info:
+      mode: 0600
+  - src: ./ratholec.service
+    dst: /usr/lib/systemd/system/ratholec.service
+  - src: ./ratholec@.service
+    dst: /usr/lib/systemd/system/ratholec@.service
+  - src: ./ratholes.service
+    dst: /usr/lib/systemd/system/ratholes.service
+  - src: ./ratholes@.service
+    dst: /usr/lib/systemd/system/ratholes@.service

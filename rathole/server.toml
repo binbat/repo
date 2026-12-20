@@ -1,0 +1,6 @@
+[server]
+bind_addr = "0.0.0.0:2333"
+
+[server.services.my_nas_ssh]
+token = "change_this_to_a_secret"
+bind_addr = "0.0.0.0:5202"
