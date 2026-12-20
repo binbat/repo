@@ -1,0 +1,21 @@
+name: "gst-plugin-rtp"
+arch: "${NFPM_ARCH}"
+platform: "linux"
+version: "${NFPM_VERSION}"
+release: "${NFPM_RELEASE}"
+prerelease: "${NFPM_PRERELEASE}"
+section: "libs"
+priority: "optional"
+maintainer: "BinBat Ltd <hey@binbat.com>"
+description: |
+  GStreamer RTP elements written in Rust.
+vendor: "BinBat"
+homepage: "https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs/-/tree/main/net/rtp"
+license: "MPL-2.0"
+depends:
+  - "gstreamer1.0-plugins-base (>= 1.22.0)"
+contents:
+  - src: ./out/libgstrsrtp.so
+    dst: /usr/lib/${NFPM_LIBDIR}/gstreamer-1.0/libgstrsrtp.so
+  - src: ./src/net/rtp/LICENSE-MPL-2.0
+    dst: /usr/share/doc/gst-plugin-rtp/copyright

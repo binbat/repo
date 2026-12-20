@@ -1,0 +1,23 @@
+name: "gst-plugin-webrtc"
+arch: "${NFPM_ARCH}"
+platform: "linux"
+version: "${NFPM_VERSION}"
+release: "${NFPM_RELEASE}"
+prerelease: "${NFPM_PRERELEASE}"
+section: "libs"
+priority: "optional"
+maintainer: "BinBat Ltd <hey@binbat.com>"
+description: |
+  GStreamer WebRTC elements written in Rust, including webrtcsink and webrtcsrc.
+vendor: "BinBat"
+homepage: "https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs/-/tree/main/net/webrtc"
+license: "MPL-2.0"
+depends:
+  - "gst-plugin-rtp (= ${NFPM_VERSION}-${NFPM_RELEASE})"
+  - "gstreamer1.0-plugins-base (>= 1.22.0)"
+  - "gstreamer1.0-plugins-bad (>= 1.22.0)"
+contents:
+  - src: ./out/libgstrswebrtc.so
+    dst: /usr/lib/${NFPM_LIBDIR}/gstreamer-1.0/libgstrswebrtc.so
+  - src: ./src/net/webrtc/LICENSE-MPL-2.0
+    dst: /usr/share/doc/gst-plugin-webrtc/copyright
