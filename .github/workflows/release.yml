@@ -22,11 +22,18 @@ jobs:
       - name: Get name version
         run: |
           TAG=${GITHUB_REF_NAME}
-          NAME=$(echo $TAG | cut -d'-' -f2)
-          VERSION=$(echo $TAG | cut -d'-' -f3 | sed 's/^v//')
+          NAME_VERSION=${TAG#release-}
+          VERSION=${NAME_VERSION##*-v}
+          NAME=${NAME_VERSION%-v${VERSION}}
           echo "TAG=${TAG}" >> $GITHUB_ENV
           echo "NAME=${NAME}" >> $GITHUB_ENV
           echo "VERSION=${VERSION}" >> $GITHUB_ENV
+
+      - name: Install FFmpeg build dependencies
+        if: ${{ env.NAME == 'ffmpeg-webrtc' }}
+        run: |
+          sudo apt install gcc-aarch64-linux-gnu g++-aarch64-linux-gnu cmake nasm pkg-config
+          rustup target add aarch64-unknown-linux-gnu
 
       - name: Build ${{ env.NAME }} ${{ env.VERSION }}
         run: |

@@ -1,0 +1,21 @@
+name: "ffmpeg-webrtc"
+arch: "${NFPM_ARCH}"
+platform: "linux"
+version: "${NFPM_VERSION}"
+release: "${NFPM_RELEASE}"
+prerelease: "${NFPM_PRERELEASE}"
+section: "video"
+priority: "optional"
+maintainer: "BinBat Ltd <hey@binbat.com>"
+description: |
+  FFmpeg with WebRTC-HTTP ingestion protocol (WHIP) support.
+vendor: "BinBat"
+homepage: "https://ffmpeg.org"
+license: "GPL-3.0-or-later"
+depends:
+  - libgcc-s1
+contents:
+  - src: ./src/prefix/bin/ffmpeg
+    dst: /usr/bin/ffmpeg
+  - src: ./src/prefix/bin/ffprobe
+    dst: /usr/bin/ffprobe
