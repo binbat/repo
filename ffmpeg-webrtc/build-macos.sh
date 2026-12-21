@@ -141,7 +141,7 @@ stage_dependencies() {
 }
 
 stage_homebrew_metadata() {
-    local formula prefix cache destination actual cellar relative
+    local formula prefix cache destination actual cellar relative url expected cache_name
     cellar=$(brew --cellar)
     mkdir -p "${PACKAGE_DIR}/licenses/homebrew" "${SOURCE_PACKAGE_DIR}/homebrew/downloads" \
         "${SOURCE_PACKAGE_DIR}/homebrew/formula"
@@ -162,15 +162,19 @@ stage_homebrew_metadata() {
         destination=${SOURCE_PACKAGE_DIR}/homebrew/formula/${formula}
         mkdir -p "${destination}"
         cp "${prefix}/.brew/${formula}.rb" "${destination}/${formula}.rb"
-        brew info --json=v2 --formula "${prefix}/.brew/${formula}.rb" > "${destination}/info.json"
+        printf '{"formulae":[{"name":"%s","versions":{"stable":"%s"},"revision":0}]}\n' \
+            "${formula}" "${actual}" > "${destination}/info.json"
         cp "${prefix}/INSTALL_RECEIPT.json" "${destination}/INSTALL_RECEIPT.json"
-        cache=$(brew --cache --formula --build-from-source "${prefix}/.brew/${formula}.rb")
-        if [[ ! -d ${cache} && ! -s ${cache} ]]; then
-            brew fetch --formula --build-from-source "${prefix}/.brew/${formula}.rb"
-            cache=$(brew --cache --formula --build-from-source "${prefix}/.brew/${formula}.rb")
+        url=$(sed -n 's/^[[:space:]]*url "\([^"]*\)".*$/\1/p' "${prefix}/.brew/${formula}.rb" | head -n 1)
+        expected=$(sed -n 's/^[[:space:]]*sha256 "\([^"]*\)".*$/\1/p' "${prefix}/.brew/${formula}.rb" | head -n 1)
+        [[ -n ${url} ]] || { echo "Missing source URL for ${formula}" >&2; return 1; }
+        cache_name=${url##*/}
+        cache_name=${cache_name%%\?*}
+        cache=${SOURCE_PACKAGE_DIR}/homebrew/downloads/${cache_name}
+        curl --fail --location --retry 3 --silent --show-error --output "${cache}" "${url}"
+        if [[ -n ${expected} ]]; then
+            printf '%s  %s\n' "${expected}" "${cache}" | shasum -a 256 -c -
         fi
-        [[ -d ${cache} || -s ${cache} ]] || { echo "Missing Homebrew source cache for ${formula}" >&2; return 1; }
-        cp -R "${cache}" "${SOURCE_PACKAGE_DIR}/homebrew/downloads/${cache##*/}"
         printf 'homebrew-formula\t%s\t%s\thomebrew/formula/%s\n' "${formula}" "${actual}" "${formula}" \
             >> "${SOURCE_PACKAGE_DIR}/homebrew/SOURCES.tsv"
         printf 'homebrew-source\t%s\t%s\thomebrew/downloads/%s\n' "${formula}" "${actual}" "${cache##*/}" \
