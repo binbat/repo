@@ -10,6 +10,16 @@ on:
         description: FFmpeg version to build
         required: true
         default: 8.1.2
+      platform:
+        description: Platform to build
+        required: true
+        type: choice
+        default: all
+        options:
+          - all
+          - macos-amd64
+          - macos-arm64
+          - windows
 
 jobs:
   build:
@@ -103,12 +113,14 @@ jobs:
             echo "VERSION=${VERSION}"
           } >> "${GITHUB_ENV}"
       - name: Build FFmpeg ${{ env.VERSION }} for macOS ${{ matrix.arch }}
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == format('macos-{0}', matrix.arch) }}
         run: |
           cd ffmpeg-webrtc
           bash ./build-macos.sh "${VERSION}" 1
           mkdir -p ../target
           cp "ffmpeg-webrtc_${VERSION}-1_macos-${{ matrix.arch }}.tar.gz" ../target/
       - name: Artifact Upload Binary
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == format('macos-{0}', matrix.arch) }}
         uses: actions/upload-artifact@v7
         with:
           name: ffmpeg-webrtc_${{ env.VERSION }}_macos_${{ matrix.arch }}
@@ -121,7 +133,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
   ffmpeg-windows:
-    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.ref_name, 'release-ffmpeg-webrtc-v') }}
+    if: ${{ startsWith(github.ref_name, 'release-ffmpeg-webrtc-v') || (github.event_name == 'workflow_dispatch' && (inputs.platform == 'all' || inputs.platform == 'windows')) }}
     runs-on: windows-2025
     steps:
       - name: Checkout source code

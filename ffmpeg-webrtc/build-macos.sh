@@ -15,10 +15,17 @@ case $(uname -m) in
 esac
 
 brew untap aws/tap 2>/dev/null || true
-brew install pkg-config nasm yasm libvpx x264 x265 svt-av1 dav1d opus openssl || {
-    brew link --overwrite python@3.15 || true
-    brew install pkg-config nasm yasm libvpx x264 x265 svt-av1 dav1d opus openssl
-}
+packages=(pkg-config nasm yasm libvpx x264 x265 svt-av1 dav1d opus openssl)
+missing=()
+for package in "${packages[@]}"; do
+    brew list --formula --versions "${package}" >/dev/null 2>&1 || missing+=("${package}")
+done
+if ((${#missing[@]})); then
+    brew install "${missing[@]}" || {
+        brew link --overwrite python@3.15 || true
+        brew install "${missing[@]}"
+    }
+fi
 
 rm -rf "${SOURCE_DIR}" "${PREFIX}" "${PACKAGE_DIR}"
 git clone --depth 1 --branch "n${VERSION}" https://github.com/FFmpeg/FFmpeg "${SOURCE_DIR}"
