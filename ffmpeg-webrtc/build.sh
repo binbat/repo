@@ -5,6 +5,7 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 DOWNLOAD_DIR="${ROOT}/download"
 SRC_DIR="${ROOT}/src"
 PREFIX="${SRC_DIR}/prefix"
+PACKAGE_DIR="${SRC_DIR}/package"
 
 AOM_VERSION=3.13.2
 OPENSSL_VERSION=3.5.10
@@ -118,6 +119,7 @@ build() {
         --cross-compile-prefix="${cross_prefix}" \
         --prefix="${PREFIX}" \
         --libdir=lib \
+        -fPIC \
         no-apps \
         no-module \
         no-shared \
@@ -132,6 +134,7 @@ build() {
         --prefix="${PREFIX}" \
         --enable-static \
         --disable-shared \
+        --enable-pic \
         --disable-cli \
         --disable-opencl
     make -j"${jobs}"
@@ -192,6 +195,7 @@ build() {
         --prefix="${PREFIX}" \
         --enable-static \
         --disable-shared \
+        --with-pic \
         --disable-doc \
         --disable-extra-programs \
         --disable-tests
@@ -220,8 +224,8 @@ build() {
         --target-os=linux \
         --cross-prefix="${cross_prefix}" \
         "${cross_compile[@]}" \
-        --enable-static \
-        --disable-shared \
+        --enable-shared \
+        --disable-static \
         --disable-autodetect \
         --disable-doc \
         --disable-debug \
@@ -242,8 +246,26 @@ build() {
         --pkg-config-flags=--static \
         --extra-cflags="-I${PREFIX}/include" \
         --extra-ldflags="-L${PREFIX}/lib -static-libstdc++ -static-libgcc"
-    make ARCH="${ffmpeg_arch}" -j"${jobs}"
-    make ARCH="${ffmpeg_arch}" install
+    make ARCH="${ffmpeg_arch}" REVISION="${ffmpeg_version}" -j"${jobs}"
+    make ARCH="${ffmpeg_arch}" REVISION="${ffmpeg_version}" install
+}
+
+stage() {
+    rm -rf "${PACKAGE_DIR}"
+    mkdir -p "${PACKAGE_DIR}/bin" "${PACKAGE_DIR}/include" "${PACKAGE_DIR}/lib/pkgconfig"
+    cp -a "${PREFIX}/bin/ffmpeg" "${PREFIX}/bin/ffprobe" "${PACKAGE_DIR}/bin/"
+    cp -a "${PREFIX}"/include/libav* "${PREFIX}"/include/libsw* "${PACKAGE_DIR}/include/"
+    cp -a "${PREFIX}"/lib/*.so* "${PACKAGE_DIR}/lib/"
+    cp -a "${PREFIX}"/lib/pkgconfig/libav*.pc "${PREFIX}"/lib/pkgconfig/libsw*.pc \
+        "${PACKAGE_DIR}/lib/pkgconfig/"
+
+    local pc
+    for pc in "${PACKAGE_DIR}/lib/pkgconfig/"*.pc; do
+        sed -i \
+            -e "s|^prefix=.*|prefix=\${pcfiledir}/../..|" \
+            -e "s|${PREFIX}|\${prefix}|g" \
+            "${pc}"
+    done
 }
 
 case "${1:-}" in
@@ -253,8 +275,11 @@ case "${1:-}" in
     build)
         build "$2" "$3" "$4"
         ;;
+    stage)
+        stage
+        ;;
     *)
-        echo "Usage: $0 download VERSION | build ARCH VERSION JOBS" >&2
+        echo "Usage: $0 download VERSION | build ARCH VERSION JOBS | stage" >&2
         exit 1
         ;;
 esac
