@@ -118,7 +118,7 @@ jobs:
           cd ffmpeg-webrtc
           bash ./build-macos.sh "${VERSION}" 1
           mkdir -p ../target
-          cp "ffmpeg-webrtc_${VERSION}-1_macos-${{ matrix.arch }}.tar.gz" ../target/
+          cp "ffmpeg-webrtc_${VERSION}-1_macos-${{ matrix.arch }}"*.tar.gz ../target/
       - name: Artifact Upload Binary
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == format('macos-{0}', matrix.arch) }}
         uses: actions/upload-artifact@v7

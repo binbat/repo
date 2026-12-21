@@ -7,6 +7,7 @@ RELEASE=${2:-1}
 SOURCE_DIR="${ROOT}/src/ffmpeg-${VERSION}"
 PREFIX="${ROOT}/src/prefix"
 PACKAGE_DIR="${ROOT}/src/package"
+SOURCE_PACKAGE_DIR="${ROOT}/src/homebrew-package"
 
 case $(uname -m) in
     x86_64) ARCH=amd64 ;;
@@ -27,7 +28,7 @@ if ((${#missing[@]})); then
     }
 fi
 
-rm -rf "${SOURCE_DIR}" "${PREFIX}" "${PACKAGE_DIR}"
+rm -rf "${SOURCE_DIR}" "${PREFIX}" "${PACKAGE_DIR}" "${SOURCE_PACKAGE_DIR}"
 git clone --depth 1 --branch "n${VERSION}" https://github.com/FFmpeg/FFmpeg "${SOURCE_DIR}"
 
 cd "${SOURCE_DIR}"
@@ -68,28 +69,126 @@ for pc in "${PACKAGE_DIR}/lib/pkgconfig/"*.pc; do
         "${pc}"
 done
 
+HOMEBREW_FORMULAS=()
+stage_dependencies() {
+    local queue=("${PACKAGE_DIR}/bin/ffmpeg" "${PACKAGE_DIR}/bin/ffprobe")
+    local current dependency name resolved candidate cellar real relative formula
+    local homebrew_lib seen=$'\n'
+    homebrew_lib=$(brew --prefix)/lib
+    cellar=$(brew --cellar)
+
+    while IFS= read -r candidate; do
+        queue+=("${candidate}")
+    done < <(find "${PACKAGE_DIR}/lib" -type f -name '*.dylib')
+
+    while ((${#queue[@]})); do
+        current=${queue[0]}
+        queue=("${queue[@]:1}")
+        [[ ${seen} == *$'\n'"${current}"$'\n'* ]] && continue
+        seen+="${current}"$'\n'
+
+        if [[ $(dirname "${current}") == "${PACKAGE_DIR}/lib" ]]; then
+            install_name_tool -id "@rpath/${current##*/}" "${current}"
+            install_name_tool -add_rpath "@loader_path" "${current}"
+        else
+            install_name_tool -add_rpath "@executable_path/../lib" "${current}"
+        fi
+
+        while IFS= read -r dependency; do
+            resolved=
+            case ${dependency} in
+                /usr/lib/* | /System/*) continue ;;
+                @rpath/* | @executable_path/*)
+                    name=${dependency#*/}
+                    for candidate in "${PACKAGE_DIR}/lib/${name}" "${homebrew_lib}/${name}"; do
+                        if [[ -e ${candidate} ]]; then
+                            resolved=${candidate}
+                            break
+                        fi
+                    done
+                    ;;
+                @loader_path/*)
+                    name=${dependency#@loader_path/}
+                    resolved=$(dirname "${current}")/${name}
+                    ;;
+                /*) resolved=${dependency} ;;
+                *) echo "Unsupported dependency reference ${dependency} in ${current}" >&2; return 1 ;;
+            esac
+            [[ -n ${resolved} && -e ${resolved} ]] || { echo "Missing dependency: ${dependency} (${current})" >&2; return 1; }
+            name=${resolved##*/}
+            real=$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "${resolved}")
+            if [[ ${real} == "${cellar}/"* ]]; then
+                relative=${real#"${cellar}"/}
+                formula=${relative%%/*}
+                if [[ ${seen} != *$'\n'"formula:${formula}"$'\n'* ]]; then
+                    seen+="formula:${formula}"$'\n'
+                    HOMEBREW_FORMULAS+=("${formula}")
+                fi
+            fi
+            if [[ ! -e ${PACKAGE_DIR}/lib/${name} ]]; then
+                cp -L "${resolved}" "${PACKAGE_DIR}/lib/${name}"
+                chmod u+w "${PACKAGE_DIR}/lib/${name}"
+                queue+=("${PACKAGE_DIR}/lib/${name}")
+            fi
+            if [[ ${dependency} != "@rpath/${name}" ]]; then
+                install_name_tool -change "${dependency}" "@rpath/${name}" "${current}"
+            fi
+        done < <(otool -L "${current}" | tail -n +2 | awk '{print $1}')
+    done
+}
+
+stage_homebrew_metadata() {
+    local formula prefix cache destination actual
+    mkdir -p "${PACKAGE_DIR}/licenses/homebrew" "${SOURCE_PACKAGE_DIR}/homebrew/downloads" \
+        "${SOURCE_PACKAGE_DIR}/homebrew/formula"
+    printf 'kind\tname\tversion\tpath\n' > "${SOURCE_PACKAGE_DIR}/homebrew/SOURCES.tsv"
+
+    for formula in "${HOMEBREW_FORMULAS[@]}"; do
+        prefix=$(brew --prefix "${formula}")
+        actual=${prefix##*/}
+        mkdir -p "${PACKAGE_DIR}/licenses/homebrew/${formula}"
+        while IFS= read -r candidate; do
+            destination=${PACKAGE_DIR}/licenses/homebrew/${formula}/${candidate#"${prefix}"/}
+            mkdir -p "${destination%/*}"
+            cp -L "${candidate}" "${destination}"
+        done < <(find -L "${prefix}" -type f \( -iname 'COPYING*' -o -iname 'LICENSE*' -o -iname 'NOTICE*' \) -print)
+        cp "${prefix}/INSTALL_RECEIPT.json" "${PACKAGE_DIR}/licenses/homebrew/${formula}/INSTALL_RECEIPT.json"
+
+        destination=${SOURCE_PACKAGE_DIR}/homebrew/formula/${formula}
+        mkdir -p "${destination}"
+        cp "${prefix}/.brew/${formula}.rb" "${destination}/${formula}.rb"
+        brew info --json=v2 --formula "${formula}" > "${destination}/info.json"
+        cp "${prefix}/INSTALL_RECEIPT.json" "${destination}/INSTALL_RECEIPT.json"
+        cache=$(brew --cache --formula --build-from-source "${prefix}/.brew/${formula}.rb")
+        if [[ ! -d ${cache} && ! -s ${cache} ]]; then
+            brew fetch --formula --build-from-source "${prefix}/.brew/${formula}.rb"
+            cache=$(brew --cache --formula --build-from-source "${prefix}/.brew/${formula}.rb")
+        fi
+        [[ -d ${cache} || -s ${cache} ]] || { echo "Missing Homebrew source cache for ${formula}" >&2; return 1; }
+        cp -R "${cache}" "${SOURCE_PACKAGE_DIR}/homebrew/downloads/${cache##*/}"
+        printf 'homebrew-formula\t%s\t%s\thomebrew/formula/%s\n' "${formula}" "${actual}" "${formula}" \
+            >> "${SOURCE_PACKAGE_DIR}/homebrew/SOURCES.tsv"
+        printf 'homebrew-source\t%s\t%s\thomebrew/downloads/%s\n' "${formula}" "${actual}" "${cache##*/}" \
+            >> "${SOURCE_PACKAGE_DIR}/homebrew/SOURCES.tsv"
+    done
+}
+
+stage_dependencies
+stage_homebrew_metadata
+
 while IFS= read -r target; do
-    name=${target##*/}
-    if [[ ${target} == *.dylib ]]; then
-        install_name_tool -id "@rpath/${name}" "${target}"
-        install_name_tool -add_rpath "@loader_path" "${target}"
-    else
-        install_name_tool -add_rpath "@executable_path/../lib" "${target}"
-    fi
-    while IFS= read -r library; do
-        library=${library##*/}
-        install_name_tool -change "${PREFIX}/lib/${library}" "@rpath/${library}" "${target}"
-    done < <(find "${PACKAGE_DIR}/lib" -name '*.dylib')
+    while IFS= read -r dependency; do
+        case ${dependency} in
+            @rpath/* | /usr/lib/* | /System/*) ;;
+            *) echo "Non-relocatable dependency ${dependency} in ${target}" >&2; exit 1 ;;
+        esac
+    done < <(otool -L "${target}" | tail -n +2 | awk '{print $1}')
 done < <(find "${PACKAGE_DIR}/bin" "${PACKAGE_DIR}/lib" -type f \( -name '*.dylib' -o -name ffmpeg -o -name ffprobe \))
 
-if find "${PACKAGE_DIR}/bin" "${PACKAGE_DIR}/lib" -type f \( -name '*.dylib' -o -name ffmpeg -o -name ffprobe \) \
-    -exec otool -L {} \; | grep -F "${PREFIX}" >/dev/null; then
-    echo "Found a non-relocatable FFmpeg library reference" >&2
-    exit 1
-fi
-
 ARCHIVE="ffmpeg-webrtc_${VERSION}-${RELEASE}_macos-${ARCH}.tar.gz"
+SOURCE_ARCHIVE="ffmpeg-webrtc_${VERSION}-${RELEASE}_macos-${ARCH}-homebrew.tar.gz"
 tar -czf "${ROOT}/${ARCHIVE}" -C "${PACKAGE_DIR}" .
+tar -czf "${ROOT}/${SOURCE_ARCHIVE}" -C "${SOURCE_PACKAGE_DIR}" .
 
 VERIFY_DIR="${ROOT}/src/verify"
 rm -rf "${VERIFY_DIR}"
@@ -99,4 +198,4 @@ DYLD_LIBRARY_PATH="${VERIFY_DIR}/lib" "${VERIFY_DIR}/bin/ffmpeg" -version
 DYLD_LIBRARY_PATH="${VERIFY_DIR}/lib" "${VERIFY_DIR}/bin/ffmpeg" -hide_banner -h muxer=whip >/dev/null
 PKG_CONFIG_PATH="${VERIFY_DIR}/lib/pkgconfig" pkg-config --cflags --libs libavformat
 rm -rf "${VERIFY_DIR}"
-printf '%s\n' "${ROOT}/${ARCHIVE}"
+printf '%s\n' "${ROOT}/${ARCHIVE}" "${ROOT}/${SOURCE_ARCHIVE}"

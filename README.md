@@ -16,8 +16,8 @@ popd
 The `ffmpeg-webrtc` release contains FFmpeg 8.1.2 with WHIP support, shared
 libraries, headers, and relocatable `pkg-config` files for live777's rsmpeg
 builds. Linux archives link codec dependencies into the FFmpeg libraries,
-macOS archives use Homebrew codec runtime libraries, and Windows archives
-include the vcpkg runtime DLLs.
+macOS archives include the codec dylibs, and Windows archives include the vcpkg
+runtime DLLs.
 
 ### Linux
 
@@ -44,12 +44,10 @@ Use `ARCH=arm64` on AArch64. The release also provides `.deb` packages.
 ### macOS
 
 Use `macos-amd64` on Intel Macs and `macos-arm64` on Apple Silicon, then set
-`DYLD_LIBRARY_PATH` instead of `LD_LIBRARY_PATH`. Install the runtime libraries
-before running the tools:
-
-```bash
-brew install pkg-config libvpx x264 x265 svt-av1 dav1d opus openssl
-```
+`DYLD_LIBRARY_PATH` instead of `LD_LIBRARY_PATH`. Codec dylibs and their license
+notices are included, so no Homebrew packages are required at runtime. The
+`macos-*-homebrew` archives contain matching source caches and formula metadata
+for diagnostics source packaging.
 
 ### Windows
 
