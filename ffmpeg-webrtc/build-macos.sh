@@ -79,8 +79,14 @@ while IFS= read -r target; do
     while IFS= read -r library; do
         library=${library##*/}
         install_name_tool -change "${PREFIX}/lib/${library}" "@rpath/${library}" "${target}"
-    done < <(find "${PACKAGE_DIR}/lib" -type f -name '*.dylib')
+    done < <(find "${PACKAGE_DIR}/lib" -name '*.dylib')
 done < <(find "${PACKAGE_DIR}/bin" "${PACKAGE_DIR}/lib" -type f \( -name '*.dylib' -o -name ffmpeg -o -name ffprobe \))
+
+if find "${PACKAGE_DIR}/bin" "${PACKAGE_DIR}/lib" -type f \( -name '*.dylib' -o -name ffmpeg -o -name ffprobe \) \
+    -exec otool -L {} \; | grep -F "${PREFIX}" >/dev/null; then
+    echo "Found a non-relocatable FFmpeg library reference" >&2
+    exit 1
+fi
 
 ARCHIVE="ffmpeg-webrtc_${VERSION}-${RELEASE}_macos-${ARCH}.tar.gz"
 tar -czf "${ROOT}/${ARCHIVE}" -C "${PACKAGE_DIR}" .
