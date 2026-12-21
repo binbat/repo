@@ -69,10 +69,10 @@ for pc in "${PACKAGE_DIR}/lib/pkgconfig/"*.pc; do
         "${pc}"
 done
 
-HOMEBREW_FORMULAS=()
+HOMEBREW_PREFIXES=()
 stage_dependencies() {
     local queue=("${PACKAGE_DIR}/bin/ffmpeg" "${PACKAGE_DIR}/bin/ffprobe")
-    local current dependency name resolved candidate cellar real relative formula
+    local current dependency name resolved candidate cellar real relative formula version keg
     local homebrew_lib seen=$'\n'
     homebrew_lib=$(brew --prefix)/lib
     cellar=$(brew --cellar)
@@ -120,9 +120,12 @@ stage_dependencies() {
             if [[ ${real} == "${cellar}/"* ]]; then
                 relative=${real#"${cellar}"/}
                 formula=${relative%%/*}
-                if [[ ${seen} != *$'\n'"formula:${formula}"$'\n'* ]]; then
-                    seen+="formula:${formula}"$'\n'
-                    HOMEBREW_FORMULAS+=("${formula}")
+                version=${relative#*/}
+                version=${version%%/*}
+                keg=${cellar}/${formula}/${version}
+                if [[ ${seen} != *$'\n'"formula:${keg}"$'\n'* ]]; then
+                    seen+="formula:${keg}"$'\n'
+                    HOMEBREW_PREFIXES+=("${keg}")
                 fi
             fi
             if [[ ! -e ${PACKAGE_DIR}/lib/${name} ]]; then
@@ -138,13 +141,15 @@ stage_dependencies() {
 }
 
 stage_homebrew_metadata() {
-    local formula prefix cache destination actual
+    local formula prefix cache destination actual cellar relative
+    cellar=$(brew --cellar)
     mkdir -p "${PACKAGE_DIR}/licenses/homebrew" "${SOURCE_PACKAGE_DIR}/homebrew/downloads" \
         "${SOURCE_PACKAGE_DIR}/homebrew/formula"
     printf 'kind\tname\tversion\tpath\n' > "${SOURCE_PACKAGE_DIR}/homebrew/SOURCES.tsv"
 
-    for formula in "${HOMEBREW_FORMULAS[@]}"; do
-        prefix=$(brew --prefix "${formula}")
+    for prefix in "${HOMEBREW_PREFIXES[@]}"; do
+        relative=${prefix#"${cellar}"/}
+        formula=${relative%%/*}
         actual=${prefix##*/}
         mkdir -p "${PACKAGE_DIR}/licenses/homebrew/${formula}"
         while IFS= read -r candidate; do
@@ -157,7 +162,7 @@ stage_homebrew_metadata() {
         destination=${SOURCE_PACKAGE_DIR}/homebrew/formula/${formula}
         mkdir -p "${destination}"
         cp "${prefix}/.brew/${formula}.rb" "${destination}/${formula}.rb"
-        brew info --json=v2 --formula "${formula}" > "${destination}/info.json"
+        brew info --json=v2 --formula "${prefix}/.brew/${formula}.rb" > "${destination}/info.json"
         cp "${prefix}/INSTALL_RECEIPT.json" "${destination}/INSTALL_RECEIPT.json"
         cache=$(brew --cache --formula --build-from-source "${prefix}/.brew/${formula}.rb")
         if [[ ! -d ${cache} && ! -s ${cache} ]]; then
