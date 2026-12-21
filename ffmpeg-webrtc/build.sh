@@ -40,7 +40,7 @@ download() {
     fetch "svt-av1-${SVT_AV1_VERSION}.tar.gz" "https://gitlab.com/AOMediaCodec/SVT-AV1/-/archive/v${SVT_AV1_VERSION}/SVT-AV1-v${SVT_AV1_VERSION}.tar.gz"
     fetch "vpx-${VPX_VERSION}.tar.gz" "https://github.com/webmproject/libvpx/archive/refs/tags/v${VPX_VERSION}.tar.gz"
     fetch "x264-${X264_VERSION}.tar.gz" "https://github.com/mirror/x264/archive/${X264_VERSION}.tar.gz"
-    fetch "x265-${X265_VERSION}.tar.gz" "https://bitbucket.org/multicoreware/x265_git/downloads/x265_${X265_VERSION}.tar.gz"
+    fetch "x265-${X265_VERSION}.tar.gz" "https://github.com/Multicorewareinc/x265/releases/download/${X265_VERSION}/x265_${X265_VERSION}.tar.gz"
     fetch "cargo-c-${CARGO_C_VERSION}.tar.gz" "https://github.com/lu-zero/cargo-c/releases/download/v${CARGO_C_VERSION}/cargo-c-x86_64-unknown-linux-musl.tar.gz"
 
     extract "ffmpeg-${ffmpeg_version}.tar.gz" "ffmpeg-${ffmpeg_version}"
