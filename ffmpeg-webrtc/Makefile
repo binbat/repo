@@ -1,6 +1,6 @@
 ARCH=amd64
 VERSION=8.1.2
-RELEASE=1
+RELEASE=2
 
 JOBS=$(shell nproc)
 
@@ -15,7 +15,7 @@ src:
 
 build: src
 	bash ./build.sh build ${ARCH} ${VERSION} ${JOBS}
-	bash ./build.sh stage
+	bash ./build.sh stage ${VERSION}
 	NFPM_ARCH=${ARCH} \
 	NFPM_VERSION=${VERSION} \
 	NFPM_RELEASE=${RELEASE} \
@@ -24,7 +24,8 @@ build: src
 package: src build
 	nfpm pkg --packager deb --config src/ffmpeg-webrtc.yaml --target ffmpeg-webrtc_${VERSION}-${RELEASE}_${ARCH}.deb
 	tar -czf ffmpeg-webrtc_${VERSION}-${RELEASE}_${ARCH}.tar.gz -C src/package .
+	tar -czf ffmpeg-webrtc_${VERSION}-${RELEASE}_${ARCH}-sources.tar.gz -C src/source-package .
 
 clean:
 	rm -rf download src
-	rm -f ffmpeg-webrtc_${VERSION}-${RELEASE}_${ARCH}.deb ffmpeg-webrtc_${VERSION}-${RELEASE}_${ARCH}.tar.gz
+	rm -f ffmpeg-webrtc_${VERSION}-${RELEASE}_${ARCH}.deb ffmpeg-webrtc_${VERSION}-${RELEASE}_${ARCH}.tar.gz ffmpeg-webrtc_${VERSION}-${RELEASE}_${ARCH}-sources.tar.gz

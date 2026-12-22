@@ -1,6 +1,6 @@
 param(
     [string]$Version = "8.1.2",
-    [string]$Release = "1"
+    [string]$Release = "2"
 )
 
 $ErrorActionPreference = "Stop"
@@ -56,6 +56,10 @@ $Archive = "ffmpeg-webrtc_${Version}-${Release}_windows-amd64.tar.gz"
 & tar -czf (Join-Path $Root $Archive) -C $PackageDir .
 if ($LASTEXITCODE -ne 0) { throw "Unable to create the Windows binary archive" }
 
+$OverlayDest = Join-Path $VcpkgRoot "overlays"
+Remove-Item -LiteralPath $OverlayDest -Recurse -Force -ErrorAction SilentlyContinue
+Copy-Item -LiteralPath (Join-Path $Root "vcpkg-overlays") -Destination $OverlayDest -Recurse
+
 $SourceArchive = "ffmpeg-webrtc_${Version}-${Release}_windows-amd64-vcpkg.tar.gz"
 & tar -czf (Join-Path $Root $SourceArchive) `
     --exclude=./buildtrees `
@@ -84,7 +88,7 @@ if ($LASTEXITCODE -ne 0) { throw "The packaged ffmpeg.exe has no WHIP muxer" }
 Remove-Item -LiteralPath $VerifyDir -Recurse -Force
 
 $SourceEntries = @(& tar -tzf (Join-Path $Root $SourceArchive))
-foreach ($Required in @("./vcpkg.exe", "./.git/HEAD", "./installed/vcpkg/status")) {
+foreach ($Required in @("./vcpkg.exe", "./.git/HEAD", "./installed/vcpkg/status", "./overlays/x264/portfile.cmake", "./overlays/dav1d/portfile.cmake")) {
     if ($SourceEntries -notcontains $Required) { throw "The vcpkg source archive is missing $Required" }
 }
 if (-not ($SourceEntries | Where-Object { $_ -match "ffmpeg" })) {

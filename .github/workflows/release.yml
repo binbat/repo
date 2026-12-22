@@ -1,5 +1,8 @@
 name: Release
 
+permissions:
+  contents: write
+
 on:
   release:
     types:
@@ -9,7 +12,11 @@ on:
       version:
         description: FFmpeg version to build
         required: true
-        default: 8.1.2
+        default: '8.1.2'
+      release:
+        description: Package release number
+        required: true
+        default: '2'
       platform:
         description: Platform to build
         required: true
@@ -17,13 +24,19 @@ on:
         default: all
         options:
           - all
+          - linux
           - macos-amd64
           - macos-arm64
           - windows
+      upload:
+        description: Upload archives to GitHub Release
+        required: true
+        type: boolean
+        default: true
 
 jobs:
   build:
-    if: ${{ github.event_name == 'release' }}
+    if: ${{ github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && (inputs.platform == 'all' || inputs.platform == 'linux')) }}
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout source code
@@ -40,8 +53,10 @@ jobs:
         shell: bash
         run: |
           TAG=${GITHUB_REF_NAME}
+          RELEASE=2
           if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
             TAG="release-ffmpeg-webrtc-v${{ inputs.version }}"
+            RELEASE="${{ inputs.release }}"
           fi
           NAME_VERSION=${TAG#release-}
           VERSION=${NAME_VERSION##*-v}
@@ -50,38 +65,40 @@ jobs:
             echo "TAG=${TAG}"
             echo "NAME=${NAME}"
             echo "VERSION=${VERSION}"
+            echo "RELEASE=${RELEASE}"
           } >> "${GITHUB_ENV}"
 
       - name: Install FFmpeg build dependencies
         if: ${{ env.NAME == 'ffmpeg-webrtc' }}
         run: |
-          sudo apt install gcc-aarch64-linux-gnu g++-aarch64-linux-gnu cmake nasm pkg-config
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu g++-aarch64-linux-gnu cmake meson ninja-build nasm pkg-config
           rustup component add rust-src
           rustup target add aarch64-unknown-linux-gnu
 
-      - name: Build ${{ env.NAME }} ${{ env.VERSION }}
+      - name: Build ${{ env.NAME }} ${{ env.VERSION }}-${{ env.RELEASE }}
         run: |
           shopt -s nullglob
           mkdir -p target
           pushd ${{ env.NAME }}
-          make ARCH=amd64
+          make ARCH=amd64 VERSION="${VERSION}" RELEASE="${RELEASE}"
           cp -- *.deb *.tar.gz ../target/
-          make clean ARCH=amd64
-          make ARCH=arm64
+          make clean ARCH=amd64 VERSION="${VERSION}" RELEASE="${RELEASE}"
+          make ARCH=arm64 VERSION="${VERSION}" RELEASE="${RELEASE}"
           cp -- *.deb *.tar.gz ../target/
-          make clean ARCH=arm64
+          make clean ARCH=arm64 VERSION="${VERSION}" RELEASE="${RELEASE}"
           popd
       - name: Artifact Upload Binary
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ env.NAME }}_${{ env.VERSION }}
+          name: ${{ env.NAME }}_${{ env.VERSION }}-${{ env.RELEASE }}
           path: |
             target/*
 
       - name: Upload release archive nFPM package
         shell: bash
-        if: ${{ github.event_name == 'release' && github.ref_type == 'tag' }}
-        run: gh release upload ${{ env.TAG }} target/*
+        if: ${{ (github.event_name == 'release' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && inputs.upload == true) }}
+        run: gh release upload --clobber "${TAG}" target/*
         env:
           GH_TOKEN: ${{ github.token }}
 
@@ -101,8 +118,10 @@ jobs:
         shell: bash
         run: |
           TAG=${GITHUB_REF_NAME}
+          RELEASE=2
           if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
             TAG="release-ffmpeg-webrtc-v${{ inputs.version }}"
+            RELEASE="${{ inputs.release }}"
           fi
           NAME_VERSION=${TAG#release-}
           VERSION=${NAME_VERSION##*-v}
@@ -111,24 +130,25 @@ jobs:
             echo "TAG=${TAG}"
             echo "NAME=${NAME}"
             echo "VERSION=${VERSION}"
+            echo "RELEASE=${RELEASE}"
           } >> "${GITHUB_ENV}"
-      - name: Build FFmpeg ${{ env.VERSION }} for macOS ${{ matrix.arch }}
+      - name: Build FFmpeg ${{ env.VERSION }}-${{ env.RELEASE }} for macOS ${{ matrix.arch }}
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == format('macos-{0}', matrix.arch) }}
         run: |
           cd ffmpeg-webrtc
-          bash ./build-macos.sh "${VERSION}" 1
+          bash ./build-macos.sh "${VERSION}" "${RELEASE}"
           mkdir -p ../target
-          cp "ffmpeg-webrtc_${VERSION}-1_macos-${{ matrix.arch }}"*.tar.gz ../target/
+          cp "ffmpeg-webrtc_${VERSION}-${RELEASE}_macos-${{ matrix.arch }}"*.tar.gz ../target/
       - name: Artifact Upload Binary
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == format('macos-{0}', matrix.arch) }}
         uses: actions/upload-artifact@v7
         with:
-          name: ffmpeg-webrtc_${{ env.VERSION }}_macos_${{ matrix.arch }}
+          name: ffmpeg-webrtc_${{ env.VERSION }}-${{ env.RELEASE }}_macos_${{ matrix.arch }}
           path: target/*
       - name: Upload release archive
         shell: bash
-        if: ${{ github.event_name == 'release' && github.ref_type == 'tag' }}
-        run: gh release upload ${{ env.TAG }} target/*
+        if: ${{ ((github.event_name == 'release' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && inputs.upload == true)) && (github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == format('macos-{0}', matrix.arch)) }}
+        run: gh release upload --clobber "${TAG}" target/*
         env:
           GH_TOKEN: ${{ github.token }}
 
@@ -142,8 +162,10 @@ jobs:
         shell: bash
         run: |
           TAG=${GITHUB_REF_NAME}
+          RELEASE=2
           if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
             TAG="release-ffmpeg-webrtc-v${{ inputs.version }}"
+            RELEASE="${{ inputs.release }}"
           fi
           NAME_VERSION=${TAG#release-}
           VERSION=${NAME_VERSION##*-v}
@@ -152,22 +174,23 @@ jobs:
             echo "TAG=${TAG}"
             echo "NAME=${NAME}"
             echo "VERSION=${VERSION}"
+            echo "RELEASE=${RELEASE}"
           } >> "${GITHUB_ENV}"
-      - name: Build FFmpeg ${{ env.VERSION }} for Windows
+      - name: Build FFmpeg ${{ env.VERSION }}-${{ env.RELEASE }} for Windows
         shell: pwsh
         run: |
-          & ./ffmpeg-webrtc/build-windows.ps1 -Version "${{ env.VERSION }}" -Release 1
+          & ./ffmpeg-webrtc/build-windows.ps1 -Version "${{ env.VERSION }}" -Release "${{ env.RELEASE }}"
           New-Item -ItemType Directory -Path target -Force | Out-Null
-          Copy-Item -Path "ffmpeg-webrtc/ffmpeg-webrtc_${{ env.VERSION }}-1_windows-amd64*.tar.gz" -Destination target
+          Copy-Item -Path "ffmpeg-webrtc/ffmpeg-webrtc_${{ env.VERSION }}-${{ env.RELEASE }}_windows-amd64*.tar.gz" -Destination target
       - name: Artifact Upload Binary
         uses: actions/upload-artifact@v7
         with:
-          name: ffmpeg-webrtc_${{ env.VERSION }}_windows_amd64
+          name: ffmpeg-webrtc_${{ env.VERSION }}-${{ env.RELEASE }}_windows_amd64
           path: target/*
       - name: Upload release archive
         shell: bash
-        if: ${{ github.event_name == 'release' && github.ref_type == 'tag' }}
-        run: gh release upload ${{ env.TAG }} target/*
+        if: ${{ (github.event_name == 'release' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && inputs.upload == true) }}
+        run: gh release upload --clobber "${TAG}" target/*
         env:
           GH_TOKEN: ${{ github.token }}
 
