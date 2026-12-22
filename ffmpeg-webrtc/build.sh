@@ -195,7 +195,7 @@ EOF
         --libdir=lib \
         --buildtype=release \
         --default-library=static \
-        -Dpic=true \
+        -Db_pic=true \
         -Denable_tools=false \
         -Denable_tests=false \
         -Denable_docs=false

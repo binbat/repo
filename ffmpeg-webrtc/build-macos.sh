@@ -172,7 +172,7 @@ stage_homebrew_metadata() {
             "${formula}" "${actual}" > "${destination}/info.json"
         cp "${prefix}/INSTALL_RECEIPT.json" "${destination}/INSTALL_RECEIPT.json"
 
-        IFS=$'\t' read -r mode url expected revision < <(python3 - "${prefix}/.brew/${formula}.rb" <<'PY'
+        IFS='|' read -r mode url expected revision < <(python3 - "${prefix}/.brew/${formula}.rb" <<'PY'
 import re
 import sys
 
@@ -221,9 +221,9 @@ for raw_line in text.splitlines():
 if not url:
     raise SystemExit(f"Missing source URL in {sys.argv[1]}")
 if revision:
-    print(f"git\t{url}\t\t{revision}")
+    print(f"git|{url}||{revision}")
 elif sha256:
-    print(f"archive\t{url}\t{sha256}\t")
+    print(f"archive|{url}|{sha256}|")
 else:
     raise SystemExit(f"Formula {sys.argv[1]} has neither a 64-hex sha256 nor a 40-hex git revision")
 PY
